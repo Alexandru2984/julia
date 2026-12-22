@@ -41,9 +41,12 @@ function open_connection()
         # a busy timeout lets writers wait for the lock instead of failing fast
         # with "database is locked". (Production uses Postgres; this hardens the
         # local-dev fallback.)
-        DBInterface.execute(database, "PRAGMA journal_mode = WAL")
-        DBInterface.execute(database, "PRAGMA busy_timeout = 5000")
-        DBInterface.execute(database, "PRAGMA synchronous = NORMAL")
+        # The timeout comes first, because switching to WAL can meet a lock too.
+        for setting in ("busy_timeout = 5000", "journal_mode = WAL", "synchronous = NORMAL")
+            # Not DBInterface.execute: these return a row, and leaving it unread
+            # keeps a read snapshot open that makes later writes fail at once.
+            SQLite.execute(database, "PRAGMA $setting", ())
+        end
         return database
     end
 end
@@ -443,10 +446,13 @@ end
 # can enforce the queue cap and insert without a second checkout.
 function active_job_count_conn(database)
     result = DBInterface.execute(database, "SELECT COUNT(*) AS count FROM benchmark_jobs WHERE status IN ('queued', 'running')")
+    # Read to the end: stopping early keeps SQLite's read snapshot open, and the
+    # insert that follows would fail with "database is locked".
+    count = 0
     for row in result
-        return Int(row.count)
+        count = Int(row.count)
     end
-    return 0
+    return count
 end
 
 function run_count()

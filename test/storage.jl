@@ -160,3 +160,23 @@ end
         end
     end
 end
+
+@testset "storage: SQLite connections wait for each other" begin
+    with_fresh_db() do
+        # Counting must not leave a read open: an insert after it would then start
+        # from an old snapshot, which SQLite refuses without waiting.
+        JSBL.with_connection() do first
+            JSBL.active_job_count_conn(first)
+            JSBL.create_job!("random-walk", "{}", "a")
+            JSBL.run_sql(first, "UPDATE benchmark_jobs SET status = 'failed'")
+            @test JSBL.active_job_count() == 0
+        end
+    end
+    with_fresh_db() do
+        withenv("MAX_QUEUED_JOBS" => "500") do
+            tasks = [Threads.@spawn(for _ in 1:40; JSBL.create_job!("random-walk", "{}", "a"); JSBL.recent_runs(); end) for _ in 1:4]
+            foreach(wait, tasks)
+            @test JSBL.active_job_count() == 160
+        end
+    end
+end
