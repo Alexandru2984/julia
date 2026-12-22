@@ -1,133 +1,141 @@
-# Julia Scientific Benchmark Lab
+# Julia Lab
 
 ![CI](https://github.com/Alexandru2984/julia/actions/workflows/ci.yml/badge.svg)
 
-Julia Scientific Benchmark Lab is a production-oriented Julia web dashboard for small scientific-computing demos, numerical simulations, and benchmark runs.
+An atlas of interactive maths, computed live in Julia: <https://julia.micutu.com>
 
-## Features
+- **Julia sets** (`/`): drag a point across the Mandelbrot set and its Julia set follows. Zoom to 10^11, tour the edge, save or share the exact view.
+- **Heat** (`/heat`): paint hot spots, cold spots and walls, then watch the heat equation spread them.
+- **Patterns** (`/reaction-diffusion`): pick a point on the Gray-Scott parameter map and grow the pattern that lives there.
+- **Pendulum** (`/double-pendulum`): release 24 almost identical double pendulums and see when they part.
+- **Benchmarks** (`/benchmarks`): five questions about fast code, answered by repeated timings with a shareable page per result.
 
-- Dark responsive dashboard with benchmark cards, status, quick stats, and recent history.
-- JSON API for health checks, recent runs, and benchmark execution.
-- Benchmarks for dense matrix multiplication, Monte Carlo pi, 2D heat diffusion, random walk, and DataFrame processing.
-- PostgreSQL-backed recent run history (pooled connections), with SQLite fallback for local development.
-- Strict input validation and hard limits to protect the VPS.
-- Nginx reverse proxy with HTTPS via Certbot.
+Four colour themes, keyboard control, reduced-motion support, and layouts from 320 px up.
 
-## Stack
+## How it fits together
 
-- Julia 1.12.6 installed under `/home/micu/julia/runtime`.
-- HTTP.jl for the web server.
-- JSON3.jl for JSON.
-- LibPQ.jl, SQLite.jl, and DBInterface.jl for storage.
-- DataFrames.jl for the DataFrame benchmark.
-- Plain HTML, CSS, JavaScript, and Chart.js on the frontend.
+| Path | Contents |
+| --- | --- |
+| `src/fractals.jl` | Escape-time renderer with SIMD lanes, plus the readable reference version |
+| `src/simulations.jl` | Heat equation, Gray-Scott model, double pendulum (RK4) |
+| `src/png.jl`, `src/palettes.jl` | Indexed PNG writer and the palettes that double as page themes |
+| `src/compute.jl` | Strict parameters, one-at-a-time compute queue, bounded cache, `/render` and `/sim` routes |
+| `src/benchmarks.jl` | Benchmarks that compare variants by the median of repeated runs |
+| `src/pages.jl` | HTML pages, metadata, versioned assets, sitemap, robots |
+| `src/storage.jl` | Postgres (pooled) in production, SQLite for development |
+| `web/` | Layout, page content, CSS, plain JavaScript modules, fonts |
+| `maps/` | Precomputed parameter maps, rebuilt with `scripts/build_maps.jl` |
 
-## Run Locally On The VPS
+Simulations and pictures are pure functions of their URL. That makes every view shareable and cacheable, and needs no storage. Only benchmark runs are saved.
+
+`web/` is read into memory at startup. **Changes to pages or assets go live when the service restarts**, never half-way through a pull. For development, `LAB_RELOAD=1` rereads it on every request.
+
+## Run it
+
+Julia 1.12.6 is installed under `runtime/`. Without `DATABASE_URL` the app uses SQLite in `data/`.
 
 ```bash
 cd /home/micu/julia
-source .env
-JULIA_DEPOT_PATH=/home/micu/julia/.julia_depot \
-  runtime/julia-1.12.6/bin/julia --project=/home/micu/julia src/main.jl
+export JULIA_DEPOT_PATH=$PWD/.julia_depot
+APP_PORT=8195 LAB_RELOAD=1 JULIA_BENCH_DATA_DIR=/tmp/lab-data \
+  runtime/julia-1.12.6/bin/julia --project=. src/main.jl
 ```
 
-Then open `http://127.0.0.1:$APP_PORT/health` from the VPS.
+The first start after a source change compiles the package, which takes a minute or two. Later starts take seconds.
 
-## Environment Variables
+## Configuration
 
-The app reads `/home/micu/julia/.env` through systemd.
+Read from the environment; in production systemd loads `.env` (mode `600`, ignored by Git).
 
-- `APP_HOST=127.0.0.1`
-- `APP_PORT=<chosen local port>`
-- `JULIA_NUM_THREADS=2`
-- `DATABASE_URL=postgresql://...`
-- `RUN_RETENTION=5000`
-- `MAX_CONCURRENT_BENCHMARKS=2`
-- `MAX_QUEUED_JOBS=50`
-- `DB_POOL_SIZE=4` (Postgres connection pool size; 1-16)
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `APP_HOST` | `127.0.0.1` | Only this value is accepted; Nginx is the public entry point |
+| `APP_PORT` | `8095` | Local port |
+| `PUBLIC_ORIGIN` | `https://julia.micutu.com` | Used in canonical links, social images and the sitemap |
+| `DATABASE_URL` | unset | Postgres connection; SQLite when unset |
+| `DB_POOL_SIZE` | `4` | Postgres connections, 1-16 |
+| `JULIA_NUM_THREADS` | `1` | Compute threads. HTTP runs on a separate interactive thread |
+| `OPENBLAS_NUM_THREADS` | host cores | Set to `1`; see below |
+| `MAX_CONCURRENT_BENCHMARKS` | `2` | Capped at `JULIA_NUM_THREADS - 1` |
+| `MAX_QUEUED_JOBS` | `50` | Benchmarks beyond this get `429` |
+| `RUN_RETENTION` | `5000` | Stored runs and jobs |
+| `LAB_RELOAD` | unset | `1` rereads `web/` per request (development only) |
 
-Benchmarks run on worker threads, so `JULIA_NUM_THREADS` should exceed the
-number of concurrent benchmarks you want. The app always reserves one thread
-for the HTTP event loop: effective benchmark concurrency is
-`min(MAX_CONCURRENT_BENCHMARKS, JULIA_NUM_THREADS - 1)`. With the default
-2 threads, one benchmark runs at a time; set `JULIA_NUM_THREADS=3` to allow two
-while keeping `/health` and job polling responsive. `GET /health` reports the
-effective and configured limits plus the thread count.
-
-`.env` is intentionally ignored by Git.
-Keep it owner-readable only:
-
-```bash
-chmod 600 /home/micu/julia/.env
-```
+**BLAS threads.** The service has a CPU quota below the host's core count. OpenBLAS sizes itself from the host, so its threads were throttled in the middle of a multiplication. Under `CPUQuota=150%`, a 240x240 product had a median of 47.8 ms with five BLAS threads and 1.9 ms with one. The app sets one thread itself; the variable also avoids allocating buffers for the rest.
 
 ## Tests
 
-Unit tests cover input validation, benchmark output shape, and the
-env-driven limit clamps (no database required):
+```bash
+export JULIA_DEPOT_PATH=$PWD/.julia_depot
+runtime/julia-1.12.6/bin/julia --project=. test/runtests.jl            # everything
+runtime/julia-1.12.6/bin/julia --project=. test/runtests.jl unit http  # chosen parts
+```
+
+Parts are `unit`, `storage`, `http`, `render`, `simulations` and `postgres`. They are independent, so they can run in parallel processes. The Postgres part needs an **empty, disposable** database and refuses any other:
+
+```bash
+docker run -d --rm --name lab-pg -e POSTGRES_PASSWORD=test -e POSTGRES_DB=lab -p 127.0.0.1:15499:5432 postgres:16-alpine
+TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:15499/lab \
+  runtime/julia-1.12.6/bin/julia --project=. test/runtests.jl postgres
+```
+
+Browser tests run on desktop and phone profiles against a server you have started:
+
+```bash
+cd test/browser && npm ci && npx playwright install chromium
+BASE_URL=http://127.0.0.1:8195 npx playwright test
+```
+
+They also load every page under the Content-Security-Policy from `nginx/julia.micutu.com`. CI runs all of the above.
+
+## HTTP API
+
+Pictures (PNG) and simulations. All parameters are optional and validated; unknown ones are rejected with `400`. `p` is `plum`, `moss`, `night` or `tide`.
+
+| Route | Parameters |
+| --- | --- |
+| `GET /render/julia.png` | `cr`, `ci`, `x`, `y`, `z` (zoom), `w`, `h`, `p` |
+| `GET /render/mandelbrot.png` | `p` |
+| `GET /render/heat.png`, `/sim/heat` | `cells`, `hold`; `p` for the picture |
+| `GET /render/reaction-diffusion.png`, `/sim/reaction-diffusion` | `f`, `k`, `seed`; `p` for the picture |
+| `GET /render/double-pendulum.png`, `/sim/double-pendulum` | `a1`, `a2` (radians); `p` for the picture |
+
+`/sim/*` returns a little-endian `UInt32` header length, a JSON header, then raw frames (`UInt8`) or angles (`Float32`). The `Server-Timing` header holds the compute time. When 24 requests are already waiting, the answer is `503` with `Retry-After`.
+
+Benchmarks:
+
+| Route | |
+| --- | --- |
+| `POST /api/benchmark/{matrix,monte-carlo-pi,heat-diffusion,random-walk,dataframe}` | Queues a job: `202` with `job_id`, `job_token`, `poll_url` |
+| `GET /api/jobs/:id` | Full job, only with the `X-Job-Token` header |
+| `GET /api/jobs`, `GET /api/runs` | Latest 20, summaries only |
+| `GET /api/runs/:public_id` | One run with all samples; the data behind `/r/:public_id` |
+| `GET /health` | Status, storage backend, queue and thread counts |
+
+Limits: matrix `n` 10-600; pi `samples` 1,000-2,000,000; heat `grid` 10-160 and `steps` 1-500; walk `steps` 10-100,000; DataFrame `rows` 1,000-750,000. Request bodies stop at 4 KB in the app and 16 KB in Nginx.
+
+## Production
+
+- Service: `julia-benchmark-lab.service`; reference unit in `systemd/`.
+- Proxy: `/etc/nginx/sites-available/julia.micutu.com`; reference copy in `nginx/`.
+- Traffic must arrive through Cloudflare. Nginx sets the security headers and per-visitor rate limits.
+
+Deploying a new version:
 
 ```bash
 cd /home/micu/julia
-JULIA_DEPOT_PATH=/home/micu/julia/.julia_depot \
-  runtime/julia-1.12.6/bin/julia --project=. test/runtests.jl
+# 1. Compile first, so the restart is short.
+JULIA_DEPOT_PATH=$PWD/.julia_depot runtime/julia-1.12.6/bin/julia --project=. \
+  -e 'using Pkg; Pkg.instantiate(); using JuliaScientificBenchmarkLab'
+# 2. Proxy, when nginx/ changed. Keep a copy of the live file for rollback.
+sudo cp nginx/julia.micutu.com /etc/nginx/sites-available/ && sudo nginx -t && sudo systemctl reload nginx
+# 3. Service, then checks.
+sudo systemctl restart julia-benchmark-lab.service
+scripts/deploy_check.sh
 ```
 
-Or via the package test target: `Pkg.test("JuliaScientificBenchmarkLab")`.
+Database changes only add columns, so the previous version keeps working after a rollback.
 
-## Service And Proxy
+## Licences
 
-- Systemd service: `julia-benchmark-lab.service`
-- Nginx config path: `/etc/nginx/sites-available/julia.micutu.com`
-- Enabled site path: `/etc/nginx/sites-enabled/julia.micutu.com`
-- Public URL: `https://julia.micutu.com`
-
-## Benchmark Safety Limits
-
-- Matrix multiplication: `n` from 10 to 600.
-- Monte Carlo pi: `samples` from 1,000 to 2,000,000.
-- Heat diffusion: `grid` from 10 to 160, `steps` from 1 to 500.
-- Random walk: `steps` from 10 to 100,000.
-- DataFrame processing: `rows` from 1,000 to 750,000.
-- Nginx rate limits benchmark API calls, and rejects requests that do not
-  arrive through Cloudflare (origin guard).
-- The Julia process allows only a small number of concurrent benchmark runs,
-  always reserving one thread for the HTTP event loop so heavy benchmarks
-  cannot starve health checks and job polling.
-- Benchmark requests are queued as jobs and polled by the frontend.
-- Nginx request body size is limited to 16 KB.
-- The Julia app rejects request bodies over 4 KB.
-- Run history retention defaults to 5,000 rows.
-
-## API
-
-- `GET /health`
-- `GET /api/runs`
-- `GET /api/jobs`
-- `GET /api/jobs/:id`
-- `POST /api/benchmark/matrix`
-- `POST /api/benchmark/monte-carlo-pi`
-- `POST /api/benchmark/heat-diffusion`
-- `POST /api/benchmark/random-walk`
-- `POST /api/benchmark/dataframe`
-
-Benchmark `POST` endpoints create an asynchronous job and return `202` with a UUID `job_id`, a `job_token`, and a `poll_url`. `GET /api/jobs` returns summary-only data. Full job details are available through `GET /api/jobs/:id` only when the request includes `X-Job-Token: <job_token>`.
-
-## Deployment Notes
-
-The app binds only to `127.0.0.1`; Nginx is the public entry point. Existing services are not killed during deployment. If the preferred port is occupied, `scripts/find_free_port.sh` selects the next free port.
-
-Production hardening includes Nginx CSP/HSTS/security headers, request rate limits, a local-only PostgreSQL database user, and systemd resource limits.
-
-Git commits and pushes are normally manual. The security hardening update was committed and pushed only after explicit owner approval.
-
-## Troubleshooting
-
-```bash
-systemctl status julia-benchmark-lab.service --no-pager
-journalctl -u julia-benchmark-lab.service -n 100 --no-pager
-sudo nginx -t
-curl -fsS http://127.0.0.1:$APP_PORT/health
-curl -fsS https://julia.micutu.com/health
-sqlite3 /home/micu/julia/data/runs.sqlite3 'select * from benchmark_runs order by created_at desc limit 5;'
-sudo -u postgres psql -d julia_benchmark_lab -c 'select benchmark_type, duration_ms, created_at from benchmark_runs order by created_at desc limit 5;'
-```
+Fonts are under the SIL Open Font License; see `web/assets/fonts/LICENSE.txt`.
