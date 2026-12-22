@@ -32,14 +32,16 @@ Simulations and pictures are pure functions of their URL. That makes every view 
 
 ## Run it
 
-Julia 1.12.6 is installed under `runtime/`. Without `DATABASE_URL` the app uses SQLite in `data/`.
+Julia 1.13.5 is installed under `runtime/`. Without `DATABASE_URL` the app uses SQLite in `data/`.
 
 ```bash
 cd /home/micu/julia
-export JULIA_DEPOT_PATH=$PWD/.julia_depot
+export JULIA_DEPOT_PATH=$PWD/.julia_depot:
 APP_PORT=8195 LAB_RELOAD=1 JULIA_BENCH_DATA_DIR=/tmp/lab-data \
-  runtime/julia-1.12.6/bin/julia --project=. src/main.jl
+  runtime/julia-1.13.5/bin/julia --project=. src/main.jl
 ```
+
+Keep the colon at the end of `JULIA_DEPOT_PATH`: without it Julia ignores the compiled libraries it ships with and rebuilds them.
 
 The first start after a source change compiles the package, which takes a minute or two. Later starts take seconds.
 
@@ -66,9 +68,9 @@ Read from the environment; in production systemd loads `.env` (mode `600`, ignor
 ## Tests
 
 ```bash
-export JULIA_DEPOT_PATH=$PWD/.julia_depot
-runtime/julia-1.12.6/bin/julia --project=. test/runtests.jl            # everything
-runtime/julia-1.12.6/bin/julia --project=. test/runtests.jl unit http  # chosen parts
+export JULIA_DEPOT_PATH=$PWD/.julia_depot:
+runtime/julia-1.13.5/bin/julia --project=. test/runtests.jl            # everything
+runtime/julia-1.13.5/bin/julia --project=. test/runtests.jl unit http  # chosen parts
 ```
 
 Parts are `unit`, `storage`, `http`, `server`, `render`, `simulations` and `postgres`. They are independent, so they can run in parallel processes. The Postgres part needs an **empty, disposable** database and refuses any other:
@@ -76,7 +78,7 @@ Parts are `unit`, `storage`, `http`, `server`, `render`, `simulations` and `post
 ```bash
 docker run -d --rm --name lab-pg -e POSTGRES_PASSWORD=test -e POSTGRES_DB=lab -p 127.0.0.1:15499:5432 postgres:16-alpine
 TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:15499/lab \
-  runtime/julia-1.12.6/bin/julia --project=. test/runtests.jl postgres
+  runtime/julia-1.13.5/bin/julia --project=. test/runtests.jl postgres
 ```
 
 Browser tests run on desktop and phone profiles against a server you have started:
@@ -125,7 +127,7 @@ Deploying a new version:
 ```bash
 cd /home/micu/julia
 # 1. Compile first, so the restart is short.
-JULIA_DEPOT_PATH=$PWD/.julia_depot runtime/julia-1.12.6/bin/julia --project=. \
+JULIA_DEPOT_PATH=$PWD/.julia_depot: runtime/julia-1.13.5/bin/julia --project=. \
   -e 'using Pkg; Pkg.instantiate(); using JuliaScientificBenchmarkLab'
 # 2. Proxy, when nginx/ changed. Keep a copy of the live file for rollback.
 sudo cp nginx/julia.micutu.com /etc/nginx/sites-available/ && sudo nginx -t && sudo systemctl reload nginx
@@ -135,6 +137,16 @@ scripts/deploy_check.sh
 ```
 
 Database changes only add columns, so the previous version keeps working after a rollback.
+
+### Updating Julia
+
+Unpack the new release beside the old one in `runtime/`, then resolve from outside the project, so that the package manager uses its own bundled libraries:
+
+```bash
+JULIA_DEPOT_PATH=$PWD/.julia_depot: runtime/julia-NEW/bin/julia -e 'using Pkg; Pkg.activate("."); Pkg.resolve()'
+```
+
+Change the version in `systemd/`, `.github/workflows/ci.yml` and this file, run the tests, then deploy as above. The old runtime stays usable for a rollback until you delete it.
 
 ## Licences
 

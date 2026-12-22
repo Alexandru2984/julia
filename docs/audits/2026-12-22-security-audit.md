@@ -27,6 +27,7 @@
 | 6 | Low | The app had no limits of its own on request size and relied on Nginx. | 32 KB for headers and 4 KB for bodies, enforced before the handler runs. |
 | 7 | Low | `HEAD` requests returned `404`, so uptime monitors saw the site as down. | `HEAD` answers like `GET`, without the body. |
 | 8 | Info | The repository's Nginx file had drifted from the live one. Installing it would have undone live changes. | Synchronised first, then changed. |
+| 9 | Low | 150 advisories applied to libraries that ship inside Julia 1.12.6, mainly OpenSSL and curl. Exposure was low, because the service only talks to localhost. | Runtime moved to Julia 1.13.5, which leaves three. Julia 1.12.7 would have left 131. |
 
 ## Checked, no problem found
 
@@ -42,7 +43,7 @@
 
 | Severity | Item | Assessment |
 | --- | --- | --- |
-| Low | OSV lists 150 advisories for libraries that ship inside Julia 1.12.6 (mainly OpenSSL and curl). They cannot be updated through `Manifest.toml`. | Low exposure: TLS ends at Nginx, and the service can only reach localhost, so it never talks to an outside server. The zlib advisory is about `gz*` file functions, which this app does not call. This was judged by reading how the libraries are used, not advisory by advisory. Julia 1.12.7 only moves OpenSSL to 3.5.6 and leaves the rest as is, so upgrading helps a little and is not urgent. **Recommended:** follow Julia patch releases. |
+| Low | Three advisories remain for libraries that ship inside Julia 1.13.5: two for libgit2, one for OpenSSL. | The app does not use Git, TLS ends at Nginx, and the service can only reach localhost. **Recommended:** follow Julia patch releases. |
 | Low | Two Kerberos advisories have no fixed version yet. The library comes with the Postgres client. | Only used for Kerberos logins, which this service does not use. |
 | Low | Job tokens are stored as plain text. | Whoever can read the database can already read the jobs they protect. Hashing them would add little. |
 | Info | `/health` publishes queue length, thread count and storage type. | Useful for monitoring and harmless on its own. |

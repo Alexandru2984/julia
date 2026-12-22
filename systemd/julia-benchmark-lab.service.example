@@ -9,13 +9,14 @@ Group=micu
 WorkingDirectory=/home/micu/julia
 EnvironmentFile=/home/micu/julia/.env
 Environment=JULIA_PROJECT=/home/micu/julia
-Environment=JULIA_DEPOT_PATH=/home/micu/julia/.julia_depot
+# The colon at the end adds the compiled libraries that ship with Julia.
+Environment=JULIA_DEPOT_PATH=/home/micu/julia/.julia_depot:
 # One BLAS thread: see "BLAS threads" in README.md.
 Environment=OPENBLAS_NUM_THREADS=1
 # Collect garbage before MemoryMax gets close. Measured under these limits: peak
 # 408 MB instead of 516 MB, at the same speed. Do not go lower: with 300M the
 # collector runs on every picture and a render takes 600 ms instead of 140 ms.
-ExecStart=/home/micu/julia/runtime/julia-1.12.6/bin/julia --heap-size-hint=500M --project=/home/micu/julia /home/micu/julia/src/main.jl
+ExecStart=/home/micu/julia/runtime/julia-1.13.5/bin/julia --heap-size-hint=500M --project=/home/micu/julia /home/micu/julia/src/main.jl
 Restart=on-failure
 RestartSec=5
 CPUQuota=150%
