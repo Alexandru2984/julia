@@ -109,7 +109,7 @@ end
 # thread that serves HTTP stays free. A short queue absorbs bursts.
 const RENDER_SLOT = Base.Semaphore(1)
 const RENDER_WAITING = Threads.Atomic{Int}(0)
-const MAX_RENDER_WAITING = 24
+const MAX_RENDER_WAITING = 32
 
 const CACHE_LIMIT_BYTES = 24 * 1024 * 1024
 const CACHE = Dict{Any, Computed}()

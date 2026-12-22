@@ -100,7 +100,7 @@ Pictures (PNG) and simulations. All parameters are optional and validated; unkno
 | `GET /render/reaction-diffusion.png`, `/sim/reaction-diffusion` | `f`, `k`, `seed`; `p` for the picture |
 | `GET /render/double-pendulum.png`, `/sim/double-pendulum` | `a1`, `a2` (radians); `p` for the picture |
 
-`/sim/*` returns a little-endian `UInt32` header length, a JSON header, then raw frames (`UInt8`) or angles (`Float32`). The `Server-Timing` header holds the compute time. When 24 requests are already waiting, the answer is `503` with `Retry-After`.
+`/sim/*` returns a little-endian `UInt32` header length, a JSON header, then raw frames (`UInt8`) or angles (`Float32`). The `Server-Timing` header holds the compute time. When 32 requests are already waiting, the answer is `503` with `Retry-After`.
 
 Benchmarks:
 

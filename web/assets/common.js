@@ -40,6 +40,19 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
 });
 paintTheme();
 
+// Pictures refused by a busy server come back on their own.
+function retryPicture(img) {
+  const tries = Number(img.dataset?.tries ?? 0);
+  if (!img.dataset?.render || tries >= 3) return;
+  img.dataset.tries = tries + 1;
+  setTimeout(() => { img.src = themed(img.dataset.render); }, 1500 * (tries + 1));
+}
+document.addEventListener("error", (event) => retryPicture(event.target), true);
+// Some may have failed before this script arrived.
+for (const img of document.querySelectorAll("img[data-render]")) {
+  if (img.complete && !img.naturalWidth) retryPicture(img);
+}
+
 let noticeTimer;
 export function notice(text) {
   const node = $("notice");

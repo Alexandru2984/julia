@@ -5,8 +5,10 @@ limit_req_zone $binary_remote_addr zone=julia_benchmark_api:10m rate=12r/m;
 # active user does not trip 429 while waiting for a result.
 limit_req_zone $binary_remote_addr zone=julia_jobs_poll:10m rate=240r/m;
 # Dragging the map point asks for a new preview as soon as the last one arrives,
-# roughly 10 per second. The app itself renders one at a time and queues at most 24.
+# roughly 10 per second. The app itself renders one at a time and queues at most 32.
 limit_req_zone $binary_remote_addr zone=julia_render:10m rate=20r/s;
+# One visitor may hold at most half of that queue, so others still get their turn.
+limit_conn_zone $binary_remote_addr zone=julia_render_conn:10m;
 
 server {
     server_name julia.micutu.com;
@@ -90,6 +92,8 @@ server {
 
     location ~ ^/(render|sim)/ {
         limit_req zone=julia_render burst=60 nodelay;
+        limit_conn julia_render_conn 16;
+        limit_conn_status 429;
         limit_req_status 429;
         proxy_pass http://127.0.0.1:8095;
         proxy_http_version 1.1;

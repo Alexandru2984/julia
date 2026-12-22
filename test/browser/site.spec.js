@@ -188,3 +188,16 @@ test("an unknown address leads back to the site", async ({ page }) => {
   await expect(page.locator("h1")).toContainText("Julia set");
   page.problems = page.problems.filter((text) => !text.includes("404"));
 });
+
+test("a refused picture loads on a later try", async ({ page }) => {
+  let requests = 0;
+  await page.route("**/render/heat.png*", (route) =>
+    requests++ ? route.continue() : route.fulfill({ status: 503, headers: { "Retry-After": "2" } }));
+  await page.goto("/");
+  const picture = page.locator('img[data-render^="/render/heat.png"]');
+  await picture.scrollIntoViewIfNeeded();
+  await expect.poll(() => picture.evaluate((img) => img.naturalWidth), { timeout: 15_000 }).toBeGreaterThan(0);
+  expect(requests).toBeGreaterThan(1);
+  // Chrome logs the refusal itself, which is expected here.
+  page.problems = page.problems.filter((text) => !text.includes("503"));
+});
