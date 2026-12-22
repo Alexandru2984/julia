@@ -204,7 +204,9 @@ function init_storage!()
                     input_size TEXT NOT NULL,
                     duration_ms DOUBLE PRECISION NOT NULL,
                     result_summary TEXT NOT NULL,
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    public_id TEXT,
+                    details TEXT
                 )
             """)
             DBInterface.execute(database, """
@@ -235,6 +237,8 @@ function init_storage!()
             DBInterface.execute(database, "ALTER TABLE benchmark_jobs ADD COLUMN IF NOT EXISTS public_id TEXT")
             DBInterface.execute(database, "ALTER TABLE benchmark_jobs ADD COLUMN IF NOT EXISTS access_token TEXT")
             DBInterface.execute(database, "CREATE UNIQUE INDEX IF NOT EXISTS idx_benchmark_jobs_public_id ON benchmark_jobs(public_id)")
+            DBInterface.execute(database, "ALTER TABLE benchmark_runs ADD COLUMN IF NOT EXISTS public_id TEXT")
+            DBInterface.execute(database, "ALTER TABLE benchmark_runs ADD COLUMN IF NOT EXISTS details TEXT")
         else
             DBInterface.execute(database, """
                 CREATE TABLE IF NOT EXISTS benchmark_runs (
@@ -243,7 +247,9 @@ function init_storage!()
                     input_size TEXT NOT NULL,
                     duration_ms REAL NOT NULL,
                     result_summary TEXT NOT NULL,
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    public_id TEXT,
+                    details TEXT
                 )
             """)
             DBInterface.execute(database, """
@@ -274,7 +280,10 @@ function init_storage!()
             add_sqlite_column_if_missing!(database, "benchmark_jobs", "public_id", "TEXT")
             add_sqlite_column_if_missing!(database, "benchmark_jobs", "access_token", "TEXT")
             DBInterface.execute(database, "CREATE UNIQUE INDEX IF NOT EXISTS idx_benchmark_jobs_public_id ON benchmark_jobs(public_id)")
+            add_sqlite_column_if_missing!(database, "benchmark_runs", "public_id", "TEXT")
+            add_sqlite_column_if_missing!(database, "benchmark_runs", "details", "TEXT")
         end
+        DBInterface.execute(database, "CREATE UNIQUE INDEX IF NOT EXISTS idx_benchmark_runs_public_id ON benchmark_runs(public_id)")
         backfill_job_access!(database)
         reset_incomplete_jobs!(database)
     end
@@ -333,26 +342,47 @@ function reset_incomplete_jobs!(database)
     end
 end
 
-function insert_run!(benchmark_type::String, input_size::String, duration_ms::Real, result_summary::String)
-    created_at = utc_timestamp()
-    with_connection() do database
-        if storage_backend() == :postgres
-            DBInterface.execute(
-                database,
-                "INSERT INTO benchmark_runs (benchmark_type, input_size, duration_ms, result_summary, created_at) VALUES (\$1, \$2, \$3, \$4, \$5)",
-                (benchmark_type, input_size, Float64(duration_ms), result_summary, created_at),
-            )
-            prune_old_runs!(database)
-        else
-            DBInterface.execute(
-                database,
-                "INSERT INTO benchmark_runs (benchmark_type, input_size, duration_ms, result_summary, created_at) VALUES (?, ?, ?, ?, ?)",
-                (benchmark_type, input_size, Float64(duration_ms), result_summary, created_at),
-            )
-            prune_old_runs!(database)
-        end
+# Write queries once with `?`; Postgres wants numbered placeholders.
+function run_sql(database, query::String, params = ())
+    if storage_backend() == :postgres
+        index = Ref(0)
+        query = replace(query, "?" => _ -> "\$$(index[] += 1)")
     end
-    return nothing
+    return DBInterface.execute(database, query, params)
+end
+
+new_run_id() = randstring(RandomDevice(), 12)
+
+"Store a finished run and return its public id, which is safe to share in a link."
+function insert_run!(benchmark_type::String, input_size::String, duration_ms::Real, result_summary::String, details::Union{String, Nothing} = nothing)
+    public_id = new_run_id()
+    with_connection() do database
+        run_sql(
+            database,
+            "INSERT INTO benchmark_runs (benchmark_type, input_size, duration_ms, result_summary, created_at, public_id, details) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (benchmark_type, input_size, Float64(duration_ms), result_summary, utc_timestamp(), public_id, something(details, missing)),
+        )
+        prune_old_runs!(database)
+    end
+    return public_id
+end
+
+"Full record of one shared run, or `nothing`."
+function get_run(public_id::String)
+    return with_connection() do database
+        for row in run_sql(database, "SELECT public_id, benchmark_type, input_size, duration_ms, result_summary, created_at, details FROM benchmark_runs WHERE public_id = ?", (public_id,))
+            return Dict{String, Any}(
+                "public_id" => row.public_id,
+                "benchmark_type" => row.benchmark_type,
+                "input_size" => row.input_size,
+                "duration_ms" => round(row.duration_ms; digits = 3),
+                "result" => parse_stored_json(row.result_summary),
+                "created_at" => row.created_at,
+                "details" => parse_stored_json(row.details),
+            )
+        end
+        return nothing
+    end
 end
 
 function prune_old_runs!(database)
@@ -393,20 +423,7 @@ function recent_runs(limit::Int = 20)
     safe_limit = clamp(limit, 1, 100)
     return with_connection() do database
         rows = Vector{Dict{String, Any}}()
-        result = if storage_backend() == :postgres
-            DBInterface.execute(
-                database,
-                "SELECT id, benchmark_type, input_size, duration_ms, result_summary, created_at FROM benchmark_runs ORDER BY created_at DESC LIMIT \$1",
-                (safe_limit,),
-            )
-        else
-            DBInterface.execute(
-                database,
-                "SELECT id, benchmark_type, input_size, duration_ms, result_summary, created_at FROM benchmark_runs ORDER BY created_at DESC LIMIT ?",
-                (safe_limit,),
-            )
-        end
-        for row in result
+        for row in run_sql(database, "SELECT id, benchmark_type, input_size, duration_ms, result_summary, created_at, public_id FROM benchmark_runs ORDER BY created_at DESC LIMIT ?", (safe_limit,))
             push!(rows, Dict(
                 "id" => row.id,
                 "benchmark_type" => row.benchmark_type,
@@ -414,6 +431,8 @@ function recent_runs(limit::Int = 20)
                 "duration_ms" => round(row.duration_ms; digits = 3),
                 "result_summary" => row.result_summary,
                 "created_at" => row.created_at,
+                # Runs from before shareable links have no public id.
+                "public_id" => row.public_id === missing ? nothing : row.public_id,
             ))
         end
         rows

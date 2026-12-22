@@ -92,6 +92,9 @@ end
             if job !== nothing && job["status"] in ("done", "failed")
                 finished = true
                 @test job["status"] == "done"
+                run = JSON3.read(String(JSBL.app(HTTP.Request("GET", "/api/runs/$(job["result"]["run_id"])")).body)).run
+                @test run.benchmark_type == "matrix"
+                @test length(run.details.variants) == 3
                 break
             end
             sleep(0.05)
@@ -119,6 +122,14 @@ end
                 ["Content-Type" => "application/json"], "{\"n\":10}"))
             @test resp.status == 429
             @test HTTP.header(resp, "Retry-After") == "10"
+        end
+    end
+end
+
+@testset "http: unknown or malformed run ids return 404" begin
+    with_fresh_db() do
+        for id in ("aaaaaaaaaaaa", "short", "", "../../etc/pa", "aaaaaaaaaaaa'--")
+            @test JSBL.app(HTTP.Request("GET", "/api/runs/$id")).status == 404
         end
     end
 end

@@ -3,7 +3,13 @@ module JuliaScientificBenchmarkLab
 include("storage.jl")
 include("validation.jl")
 include("benchmarks.jl")
+include("png.jl")
+include("palettes.jl")
+include("fractals.jl")
+include("simulations.jl")
 include("routes.jl")
+include("compute.jl")
+include("warmup.jl")
 
 export main
 
@@ -14,8 +20,8 @@ function main()
     # threads and 1.9 ms with one, both under CPUQuota=150%.
     BLAS.set_num_threads(1)
     init_storage!()
-    @info "Warming up benchmark functions"
-    warmup_benchmarks!()
+    @info "Warming up benchmarks and renders"
+    warmup!()
 
     host = get(ENV, "APP_HOST", "127.0.0.1")
     host == "127.0.0.1" || error("APP_HOST must be 127.0.0.1")

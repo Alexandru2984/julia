@@ -129,3 +129,34 @@ end
         @test runs[1]["duration_ms"] == 12.345
     end
 end
+
+@testset "storage: shared runs are readable by public id only" begin
+    with_fresh_db() do
+        id = JSBL.insert_run!("matrix", "50x50", 1.5, "{\"checksum\":1}", "{\"verdict\":\"ok\"}")
+        @test occursin(r"^[0-9A-Za-z]{12}$", id)
+        run = JSBL.get_run(id)
+        @test run["benchmark_type"] == "matrix"
+        @test run["result"]["checksum"] == 1
+        @test run["details"]["verdict"] == "ok"
+        @test JSBL.recent_runs(5)[1]["public_id"] == id
+        @test JSBL.get_run("doesnotexist") === nothing
+    end
+end
+
+@testset "storage: a database from before shareable links is upgraded in place" begin
+    mktempdir() do dir
+        withenv("JULIA_BENCH_DATA_DIR" => dir, "DATABASE_URL" => nothing) do
+            JSBL.with_connection() do db
+                JSBL.run_sql(db, "CREATE TABLE benchmark_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, benchmark_type TEXT NOT NULL, input_size TEXT NOT NULL, duration_ms REAL NOT NULL, result_summary TEXT NOT NULL, created_at TEXT NOT NULL)")
+                JSBL.run_sql(db, "INSERT INTO benchmark_runs (benchmark_type, input_size, duration_ms, result_summary, created_at) VALUES (?, ?, ?, ?, ?)", ("matrix", "10x10", 1.0, "{}", "2026-05-02T00:00:00.000Z"))
+            end
+            JSBL.init_storage!()
+            JSBL.init_storage!()   # running it twice is harmless
+            old = only(JSBL.recent_runs(5))
+            @test old["public_id"] === nothing
+            id = JSBL.insert_run!("matrix", "20x20", 1.0, "{}")
+            @test JSBL.get_run(id)["details"] === nothing
+            @test JSBL.run_count() == 2
+        end
+    end
+end

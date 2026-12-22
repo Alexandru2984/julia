@@ -79,11 +79,12 @@ function start_benchmark_job!(job_id::Int, handler, params, benchmark_type::Stri
             mark_job_running!(job_id)
             result = handler(params)
             result["timestamp"] = utc_timestamp()
-            insert_run!(
+            result["run_id"] = insert_run!(
                 benchmark_type,
                 input_size,
                 result["duration_ms"],
                 JSON3.write(result["result"]),
+                JSON3.write(Dict(key => result[key] for key in ("title", "question", "verdict", "variants"))),
             )
             complete_job!(job_id, result["duration_ms"], JSON3.write(result))
         catch err
@@ -177,6 +178,11 @@ const HANDLERS = Dict{Tuple{String, String}, Function}(
         "threads" => Threads.nthreads(),
         "timestamp" => utc_timestamp(),
     )),
+    ("GET", "/api/palettes") => _ -> begin
+        response = json_response(palettes_payload())
+        HTTP.setheader(response, "Cache-Control" => "public, max-age=86400")
+        response
+    end,
     ("GET", "/api/runs") => _ -> json_response(Dict("runs" => recent_runs(20))),
     ("GET", "/api/jobs") => _ -> json_response(Dict("jobs" => recent_jobs(20))),
     ("POST", "/api/benchmark/matrix") => with_benchmark(
@@ -221,10 +227,23 @@ function job_response(req::HTTP.Request, path::AbstractString)
     return json_response(Dict("job" => job))
 end
 
+function run_response(path::AbstractString)
+    id = chopprefix(path, "/api/runs/")
+    run = occursin(r"^[0-9A-Za-z]{12}$", id) ? get_run(String(id)) : nothing
+    run === nothing && return json_response(Dict("error" => "Not found"); status = 404)
+    return json_response(Dict("run" => run))
+end
+
 function dispatch(req::HTTP.Request)
     uri = HTTP.URI(req.target)
     path = uri.path
     method = String(req.method)
+    if method == "GET" && haskey(COMPUTE_ROUTES, path)
+        return compute_response(req, uri)
+    end
+    if method == "GET" && startswith(path, "/api/runs/")
+        return run_response(path)
+    end
     if method == "GET" && startswith(path, "/api/jobs/")
         return job_response(req, path)
     end

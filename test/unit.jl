@@ -27,6 +27,8 @@ end
 
 @testset "benchmarks: matrix" begin
     m = JSBL.run_matrix(50)
+    @test JSBL.multiply_by_columns([1.0 2; 3 4], [5.0 6; 7 8]) == [19.0 22; 43 50]
+    @test JSBL.multiply_by_rows([1.0 2; 3 4], [5.0 6; 7 8]) == [19.0 22; 43 50]
     @test m["benchmark"] == "matrix"
     @test m["result"]["matrix_shape"] == "50x50"
     @test isfinite(m["result"]["checksum"])
@@ -93,4 +95,44 @@ end
     withenv("RUN_RETENTION" => "10") do
         @test JSBL.retention_limit() == 100
     end
+end
+
+@testset "benchmarks: every variant does the same work" begin
+    @test JSBL.diffuse_by_columns(20, 30) == JSBL.diffuse_by_rows(20, 30)
+    group, value, weight = [1, 2, 1], [1.0, 5.0, 3.0], [1.0, 1.0, 2.0]
+    sums, means, weights, rows = JSBL.aggregate_loop(group, value, weight)
+    @test sums[1:2] == [4.0, 5.0]
+    @test means[1:2] == [2.0, 5.0]
+    @test weights[1] == 1.5
+    @test rows[1:2] == [2, 1]
+    @test abs(4 * JSBL.count_inside(200_000) / 200_000 - pi) < 0.05
+    @test abs(4 * JSBL.count_inside_vectorised(200_000) / 200_000 - pi) < 0.05
+end
+
+@testset "benchmarks: results carry repeated samples and a verdict" begin
+    for result in (JSBL.run_matrix(20), JSBL.run_monte_carlo_pi(2_000), JSBL.run_heat_diffusion(12, 5),
+                   JSBL.run_random_walk(100), JSBL.run_dataframe(1_000))
+        @test length(result["variants"]) >= 2
+        @test !isempty(result["question"])
+        @test !isempty(result["verdict"])
+        @test result["duration_ms"] == round(result["variants"][1]["median_ms"]; digits = 3)
+        for v in result["variants"]
+            @test length(v["samples_ms"]) >= JSBL.MIN_SAMPLES
+            @test v["min_ms"] <= v["q1_ms"] <= v["median_ms"] <= v["q3_ms"]
+        end
+    end
+end
+
+@testset "benchmarks: the verdict only names a clear winner" begin
+    v(name, times) = JSBL.variant(name, times, 0)
+    clear = JSBL.verdict([v("Column order", [1.0, 1.1, 1.2]), v("Row order", [4.0, 4.4, 5.0])])
+    @test clear == "Column order ran 4.0 times faster than row order."
+    noisy = JSBL.verdict([v("A", [1.0, 5.0, 9.0]), v("B", [2.0, 6.0, 9.0])])
+    @test startswith(noisy, "Too close to call")
+end
+
+@testset "helpers: job tokens do not follow the seeded RNG" begin
+    JSBL.Random.seed!(1); a = JSBL.new_access_token()
+    JSBL.Random.seed!(1); b = JSBL.new_access_token()
+    @test a != b
 end

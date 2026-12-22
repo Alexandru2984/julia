@@ -4,6 +4,7 @@ using JSON3
 using JuliaScientificBenchmarkLab
 
 const JSBL = JuliaScientificBenchmarkLab
+JSBL.SAMPLE_BUDGET_SECONDS[] = 0.02   # enough samples to test, without the wait
 
 # A stand-in connection for exercising the pool mechanics without a database.
 mutable struct FakeConn

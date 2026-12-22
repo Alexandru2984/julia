@@ -3,7 +3,7 @@ include("helpers.jl")
 # Each part is independent, so they can run as separate processes:
 #   julia --project=. test/runtests.jl unit storage
 # With no arguments (and under Pkg.test) every part runs.
-const PARTS = ["unit", "storage", "http"]
+const PARTS = ["unit", "storage", "http", "render", "simulations"]
 selected = isempty(ARGS) ? PARTS : ARGS
 issubset(selected, PARTS) || error("Unknown test part; choose from: $(join(PARTS, ", "))")
 
