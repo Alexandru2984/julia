@@ -71,7 +71,7 @@ runtime/julia-1.12.6/bin/julia --project=. test/runtests.jl            # everyth
 runtime/julia-1.12.6/bin/julia --project=. test/runtests.jl unit http  # chosen parts
 ```
 
-Parts are `unit`, `storage`, `http`, `render`, `simulations` and `postgres`. They are independent, so they can run in parallel processes. The Postgres part needs an **empty, disposable** database and refuses any other:
+Parts are `unit`, `storage`, `http`, `server`, `render`, `simulations` and `postgres`. They are independent, so they can run in parallel processes. The Postgres part needs an **empty, disposable** database and refuses any other:
 
 ```bash
 docker run -d --rm --name lab-pg -e POSTGRES_PASSWORD=test -e POSTGRES_DB=lab -p 127.0.0.1:15499:5432 postgres:16-alpine

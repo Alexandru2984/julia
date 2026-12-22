@@ -1,7 +1,6 @@
 using Dates
 using HTTP
 using JSON3
-using Sockets
 
 const MAX_BODY_BYTES = 4096
 const ACTIVE_BENCHMARKS = Ref(0)
@@ -244,18 +243,11 @@ function dispatch(req::HTTP.Request)
     return json_response(Dict("error" => "Not found"); status = 404)
 end
 
-# HEAD must answer like GET without the body (RFC 9110). Uptime monitors, link
-# checkers and some crawlers probe with HEAD before they fetch a page.
-function head_response(req::HTTP.Request)
-    response = dispatch(HTTP.Request("GET", req.target, req.headers))
-    HTTP.setheader(response, "Content-Length" => string(length(response.body)))
-    response.body = UInt8[]
-    return response
-end
-
 function app(req::HTTP.Request)
     try
-        return req.method == "HEAD" ? head_response(req) : dispatch(req)
+        # HEAD must answer like GET (RFC 9110): uptime monitors and link checkers
+        # probe with it. The server leaves out the body and keeps its length.
+        return dispatch(req.method == "HEAD" ? HTTP.Request("GET", req.target, req.headers) : req)
     catch err
         # Safety net: read endpoints (/health, /api/runs, /api/jobs, job lookups)
         # are not individually wrapped, so a transient storage error here must

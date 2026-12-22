@@ -14,6 +14,15 @@ include("warmup.jl")
 
 export main
 
+# Nginx already limits all of this. The app keeps its own bounds so that it stays
+# safe if the proxy configuration ever changes.
+start_server(port) = HTTP.serve!(
+    app, "127.0.0.1", port;
+    read_timeout = 10, write_timeout = 30, idle_timeout = 60,
+    max_header_bytes = 32 * 1024, max_body_bytes = MAX_BODY_BYTES,
+    allow_h2c = false,
+)
+
 function main()
     # The service runs under a CPU quota smaller than the host's core count.
     # OpenBLAS sizes its pool from the host, so its threads get throttled
@@ -28,7 +37,7 @@ function main()
     port = parse(Int, get(ENV, "APP_PORT", "8095"))
 
     @info "Starting Julia Scientific Benchmark Lab" host = host port = port
-    HTTP.serve(app, Sockets.localhost, port; verbose = false, readtimeout = 10)
+    wait(start_server(port))
 end
 
 end

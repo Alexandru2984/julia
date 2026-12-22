@@ -14,7 +14,7 @@ page(path; accept = "text/html") = JSBL.app(HTTP.Request("GET", path, ["Accept" 
 @testset "http: every page renders completely" begin
     for path in JSBL.NAV_ORDER
         resp = page(path)
-        html = String(copy(resp.body))
+        html = String(resp.body)
         @test resp.status == 200
         @test occursin("text/html", HTTP.header(resp, "Content-Type"))
         @test !occursin("{{", html)
@@ -177,17 +177,6 @@ end
             sleep(0.05)
         end
         @test finished
-    end
-end
-
-@testset "http: HEAD mirrors GET without a body" begin
-    for path in ("/", "/render/heat.png", "/nope")
-        get = JSBL.app(HTTP.Request("GET", path))
-        head = JSBL.app(HTTP.Request("HEAD", path))
-        @test head.status == get.status
-        @test isempty(head.body)
-        @test HTTP.header(head, "Content-Length") == string(length(get.body))
-        @test HTTP.header(head, "Content-Type") == HTTP.header(get, "Content-Type")
     end
 end
 
