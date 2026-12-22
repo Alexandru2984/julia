@@ -201,3 +201,21 @@ test("a refused picture loads on a later try", async ({ page }) => {
   // Chrome logs the refusal itself, which is expected here.
   page.problems = page.problems.filter((text) => !text.includes("503"));
 });
+
+for (const name of ["reaction-diffusion", "double-pendulum"]) {
+  test(`resizing before the colours arrive does not break ${name}`, async ({ page }) => {
+    let sendColours;
+    const held = new Promise((resolve) => { sendColours = resolve; });
+    await page.route("**/api/palettes*", async (route) => { await held; await route.continue(); });
+    const computed = page.waitForResponse(`**/sim/${name}*`);
+    await page.goto(`/${name}`);
+    await (await computed).finished();
+    const { width, height } = page.viewportSize();
+    for (const step of [20, 40, 0]) {
+      await page.setViewportSize({ width: width - step, height });
+      await page.waitForTimeout(150);
+    }
+    sendColours();
+    await expect(page.locator("#timing")).toContainText(/\d/);
+  });
+}

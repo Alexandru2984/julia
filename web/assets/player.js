@@ -70,13 +70,14 @@ export class Frames {
   }
 
   async load({ meta, buffer, offset }) {
+    // Colours first: a resize may repaint at any moment once the data is set.
+    await this.recolor();
     this.size = meta.size;
     this.count = meta.frames;
     this.data = new Uint8Array(buffer, offset);
     this.bitmap.width = this.bitmap.height = this.size + (this.wrap ? 2 : 0);
     this.image = new ImageData(this.bitmap.width, this.bitmap.width);
     this.pixels = new Uint32Array(this.image.data.buffer);
-    await this.recolor();
   }
 
   async recolor() {
