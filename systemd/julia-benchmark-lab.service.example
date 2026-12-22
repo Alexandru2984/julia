@@ -10,7 +10,11 @@ WorkingDirectory=/home/micu/julia
 EnvironmentFile=/home/micu/julia/.env
 Environment=JULIA_PROJECT=/home/micu/julia
 Environment=JULIA_DEPOT_PATH=/home/micu/julia/.julia_depot
-ExecStart=/home/micu/julia/runtime/julia-1.12.6/bin/julia --project=/home/micu/julia /home/micu/julia/src/main.jl
+# One BLAS thread: see "BLAS threads" in README.md.
+Environment=OPENBLAS_NUM_THREADS=1
+# Collect garbage earlier, well before MemoryMax. Measured after heavy use: 351 MB
+# of private memory instead of 455 MB.
+ExecStart=/home/micu/julia/runtime/julia-1.12.6/bin/julia --heap-size-hint=300M --project=/home/micu/julia /home/micu/julia/src/main.jl
 Restart=on-failure
 RestartSec=5
 CPUQuota=150%

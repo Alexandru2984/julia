@@ -4,6 +4,9 @@ limit_req_zone $binary_remote_addr zone=julia_benchmark_api:10m rate=12r/m;
 # on top of the general limit. Give it its own, more generous bucket so a single
 # active user does not trip 429 while waiting for a result.
 limit_req_zone $binary_remote_addr zone=julia_jobs_poll:10m rate=240r/m;
+# Dragging the map point asks for a new preview as soon as the last one arrives,
+# roughly 10 per second. The app itself renders one at a time and queues at most 24.
+limit_req_zone $binary_remote_addr zone=julia_render:10m rate=20r/s;
 
 server {
     server_name julia.micutu.com;
@@ -30,7 +33,7 @@ server {
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
     add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://analytics.micutu.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://analytics.micutu.com https://cloudflareinsights.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://analytics.micutu.com https://static.cloudflareinsights.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://analytics.micutu.com https://cloudflareinsights.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" always;
 
     access_log /var/log/nginx/julia.micutu.com.access.log;
     error_log /var/log/nginx/julia.micutu.com.error.log;
@@ -72,6 +75,21 @@ server {
 
     location /api/jobs/ {
         limit_req zone=julia_jobs_poll burst=20 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:8095;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 30s;
+    }
+
+    location ~ ^/(render|sim)/ {
+        limit_req zone=julia_render burst=60 nodelay;
         limit_req_status 429;
         proxy_pass http://127.0.0.1:8095;
         proxy_http_version 1.1;
