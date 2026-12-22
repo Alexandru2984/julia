@@ -8,11 +8,18 @@ limit_req_zone $binary_remote_addr zone=julia_jobs_poll:10m rate=240r/m;
 server {
     server_name julia.micutu.com;
 
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        default_type "text/plain";
+        try_files $uri =404;
+    }
     # Only accept traffic that actually came through Cloudflare. $from_cloudflare_origin
     # is set in conf.d/cloudflare-origin-guard.conf from the real TCP peer. Without
     # this, anyone who learns the origin IP can hit nginx directly and bypass the
     # Cloudflare WAF, rate limiting, and bot protection (matches the other vhosts).
-    if ($from_cloudflare_origin = 0) {
+    set $julia_origin_allowed $from_cloudflare_origin;
+    if ($julia_origin_allowed = 0) {
         return 403;
     }
 
@@ -23,7 +30,7 @@ server {
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
     add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://analytics.micutu.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://analytics.micutu.com https://cloudflareinsights.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" always;
 
     access_log /var/log/nginx/julia.micutu.com.access.log;
     error_log /var/log/nginx/julia.micutu.com.error.log;
@@ -102,12 +109,17 @@ server {
 }
 
 server {
-    if ($host = julia.micutu.com) {
+    location / {
         return 301 https://$host$request_uri;
-    } # managed by Certbot
-
+    }
     listen 80;
     listen [::]:80;
     server_name julia.micutu.com;
-    return 404; # managed by Certbot
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        default_type "text/plain";
+        try_files $uri =404;
+    }
+    # return 404 removed: it would swallow the ACME challenge
 }
