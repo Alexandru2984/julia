@@ -1,0 +1,79 @@
+<section class="stage" aria-labelledby="title">
+  <div class="stage-text">
+    <h1 id="title">Every point on this map is a different Julia set</h1>
+    <p class="lead">Drag the point. A Julia program computes the picture for it while you move.</p>
+  </div>
+  <div class="stage-picture" id="picture">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="{{hero}}&amp;p=night">
+      <img src="{{hero}}&amp;p=plum" data-render="{{hero}}" alt="The Julia set for the chosen point" fetchpriority="high">
+    </picture>
+    <canvas id="canvas" tabindex="0" role="img" aria-label="The Julia set for the chosen point. Drag to move, scroll or pinch to zoom."></canvas>
+    <div class="zoom" role="group" aria-label="Zoom">
+      <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+      <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+      <button type="button" id="zoom-reset" hidden>Whole set</button>
+    </div>
+  </div>
+  <div class="stage-controls">
+    <div class="map" id="map">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="/render/mandelbrot.png?p=night">
+        <img src="/render/mandelbrot.png?p=plum" data-render="/render/mandelbrot.png?" width="512" height="512" alt="Map of the Mandelbrot set" draggable="false">
+      </picture>
+      <button type="button" class="point"></button>
+    </div>
+    <form class="readout" id="readout">
+      <label><span class="visually-hidden">Real part of c</span><span aria-hidden="true">c = </span><input id="cr" inputmode="text" autocomplete="off" spellcheck="false"></label>
+      <label><span class="visually-hidden">Imaginary part of c</span><span aria-hidden="true"> + </span><input id="ci" inputmode="text" autocomplete="off" spellcheck="false"><span aria-hidden="true">im</span></label>
+      <button type="submit" class="visually-hidden">Show this point</button>
+    </form>
+    <p class="timing" id="timing" aria-live="off">Dark points give one connected shape. Pale points give scattered dust.</p>
+    <div class="actions">
+      <button type="button" class="primary" id="tour">Follow the edge</button>
+      <button type="button" id="copy">Copy link</button>
+      <a class="button" id="save" download="julia-set.png" href="{{hero}}">Save picture</a>
+    </div>
+  </div>
+</section>
+
+<section class="wide" aria-labelledby="places">
+  <h2 id="places">Places worth visiting</h2>
+  <ul class="places" id="presets">
+    {{presets}}
+  </ul>
+</section>
+
+<section class="prose" aria-labelledby="how">
+  <h2 id="how">What you are looking at</h2>
+  <p>Pick a complex number <code>c</code>. Then take any point <code>z</code>, square it, add <code>c</code>, and repeat. Some starting points stay close to zero forever. Others race off to infinity. The Julia set of <code>c</code> is the border between the two.</p>
+  <p>The map plays the same game with the roles swapped: it starts from zero and asks which values of <code>c</code> keep the orbit bounded. That is the Mandelbrot set. If you choose <code>c</code> inside it, the Julia set is one connected piece. Step outside and it breaks into dust. The most intricate pictures come from points right on the edge.</p>
+  <p>This is the inner loop, without the shortcuts the server adds for speed:</p>
+<pre><code>function escape_time(z, c; limit = 600)
+    for n in 1:limit
+        abs2(z) &gt; 256 &amp;&amp; return n
+        z = z^2 + c
+    end
+    return nothing   # stayed bounded
+end</code></pre>
+  <p>Julia, the language, shares its name with these sets by accident. The sets are named after Gaston Julia, who described them in 1918, decades before a computer could draw one.</p>
+</section>
+
+<section class="wide" aria-labelledby="more">
+  <h2 id="more">Three more experiments</h2>
+  <div class="experiments">
+    <a href="/reaction-diffusion">
+      <img data-render="/render/reaction-diffusion.png?f=0.0545&amp;k=0.062" src="/render/reaction-diffusion.png?f=0.0545&amp;k=0.062&amp;p=plum" width="1200" height="630" loading="lazy" alt="">
+      <strong>Patterns</strong> <span>Two chemicals that grow coral, spots and mazes.</span>
+    </a>
+    <a href="/double-pendulum">
+      <img data-render="/render/double-pendulum.png?a1=2&amp;a2=2.5" src="/render/double-pendulum.png?a1=2&amp;a2=2.5&amp;p=plum" width="1200" height="630" loading="lazy" alt="">
+      <strong>Double pendulum</strong> <span>24 almost identical starts, 24 different endings.</span>
+    </a>
+    <a href="/heat">
+      <img data-render="/render/heat.png?" src="/render/heat.png?p=plum" width="1200" height="630" loading="lazy" alt="">
+      <strong>Heat</strong> <span>Paint a hot plate and watch it even out.</span>
+    </a>
+  </div>
+  <p class="after">Curious how fast the language itself is? <a href="/benchmarks">Run five small benchmarks</a>, each with one clear question.</p>
+</section>

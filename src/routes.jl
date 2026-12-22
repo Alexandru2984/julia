@@ -3,7 +3,6 @@ using HTTP
 using JSON3
 using Sockets
 
-const PUBLIC_DIR = joinpath(dirname(@__DIR__), "public")
 const MAX_BODY_BYTES = 4096
 const ACTIVE_BENCHMARKS = Ref(0)
 const BENCHMARK_SEMAPHORE = Ref{Any}(nothing)
@@ -107,19 +106,6 @@ end
 
 function text_response(message; status::Int = 200, content_type::String = "text/plain; charset=utf-8")
     return HTTP.Response(status, ["Content-Type" => content_type], message)
-end
-
-function static_response(path::AbstractString)
-    clean_path = path == "/" ? "/index.html" : path
-    full_path = clean_path == "/vendor/chart.umd.min.js" ?
-        joinpath(PUBLIC_DIR, "vendor", "chart.umd.min.js") :
-        joinpath(PUBLIC_DIR, basename(clean_path))
-    isfile(full_path) || return text_response("Not found"; status = 404)
-    content_type = endswith(full_path, ".html") ? "text/html; charset=utf-8" :
-        endswith(full_path, ".css") ? "text/css; charset=utf-8" :
-        endswith(full_path, ".js") ? "application/javascript; charset=utf-8" :
-        "application/octet-stream"
-    return HTTP.Response(200, ["Content-Type" => content_type], read(full_path))
 end
 
 function parse_body(req::HTTP.Request)
@@ -250,8 +236,10 @@ function dispatch(req::HTTP.Request)
     if haskey(HANDLERS, (method, path))
         return HANDLERS[(method, path)](req)
     end
-    if method == "GET" && (path == "/" || path == "/index.html" || path == "/styles.css" || path == "/app.js" || path == "/vendor/chart.umd.min.js")
-        return static_response(path)
+    if method == "GET" && !startswith(path, "/api/")
+        page = web_response(String(path), uri)
+        page === nothing || return page
+        occursin("text/html", HTTP.header(req, "Accept", "")) && return not_found_page(path)
     end
     return json_response(Dict("error" => "Not found"); status = 404)
 end

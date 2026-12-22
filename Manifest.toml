@@ -2,7 +2,7 @@
 
 julia_version = "1.12.6"
 manifest_format = "2.0"
-project_hash = "44710abeeff5ac1da3bf55afa776f3e511e43eac"
+project_hash = "3378c2900ef4580a31b5491d1b78f27474f3fa5e"
 
 [[deps.ArgTools]]
 uuid = "0dad84c5-d112-42e6-8d28-ef12dabb789f"
@@ -207,7 +207,7 @@ weakdeps = ["ArrowTypes"]
     JSON3ArrowExt = ["ArrowTypes"]
 
 [[deps.JuliaScientificBenchmarkLab]]
-deps = ["CodecZlib", "DBInterface", "DataFrames", "Dates", "HTTP", "JSON3", "LibPQ", "LinearAlgebra", "PrecompileTools", "Random", "SQLite", "Sockets", "Statistics", "UUIDs"]
+deps = ["CodecZlib", "DBInterface", "DataFrames", "Dates", "HTTP", "JSON3", "LibPQ", "LinearAlgebra", "PrecompileTools", "Random", "SHA", "SQLite", "Sockets", "Statistics", "UUIDs"]
 path = "."
 uuid = "264e8aa2-3c46-4f7d-8c13-399876d83628"
 version = "0.1.0"

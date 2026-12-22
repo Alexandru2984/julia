@@ -18,10 +18,12 @@ function warmup!()
         response = app(HTTP.Request("GET", path * query))
         response.status == 200 || error("Warmup failed for $path with status $(response.status)")
     end
+    foreach(path -> app(HTTP.Request("GET", path)), [NAV_ORDER; "/sitemap.xml"; "/nope"])
+    SITE[] = nothing
     return nothing
 end
 
-# Compile the same paths into the package image, so a restart is ready quickly.
+# Compile these paths into the package image, so a restart serves requests at once.
 # Storage is left out on purpose: precompilation must never open a database.
 @compile_workload begin
     warmup!()

@@ -1,0 +1,43 @@
+<section class="stage" aria-labelledby="title">
+  <div class="stage-text">
+    <h1 id="title">Paint heat and watch it spread</h1>
+    <p class="lead">Draw on the plate. When you let go, Julia works out where the heat goes.</p>
+  </div>
+  <div class="stage-picture plate">
+    <canvas id="canvas" role="img" aria-label="A metal plate you can paint on"></canvas>
+    <div class="player">
+      <button type="button" id="play">Play</button>
+      <input type="range" id="scrub" min="0" max="1" step="any" value="0" aria-label="Time">
+    </div>
+  </div>
+  <div class="stage-controls">
+    <fieldset class="brushes">
+      <legend>Paint with</legend>
+      <label class="hot"><input type="radio" name="brush" value="1" checked> <span>Hot</span></label>
+      <label class="cold"><input type="radio" name="brush" value="2"> <span>Cold</span></label>
+      <label class="wall"><input type="radio" name="brush" value="3"> <span>Wall</span></label>
+      <label class="erase"><input type="radio" name="brush" value="0"> <span>Eraser</span></label>
+    </fieldset>
+    <label class="check"><input type="checkbox" id="hold" checked> <span>Hold painted spots at their temperature</span></label>
+    <p class="timing" id="timing" aria-live="polite">Walls let no heat through.</p>
+    <div class="actions">
+      <button type="button" id="clear">Clear the plate</button>
+      <button type="button" id="copy">Copy link</button>
+      <a class="button" id="save" download="heat.png" href="/render/heat.png">Save picture</a>
+    </div>
+    <h2 class="small">Start from a drawing</h2>
+    <div class="chips" id="presets">
+      <button type="button" data-preset="door">Two rooms and a door</button>
+      <button type="button" data-preset="maze">Maze</button>
+      <button type="button" data-preset="ring">Ring of fire</button>
+      <button type="button" data-preset="checks">Checkerboard</button>
+    </div>
+  </div>
+</section>
+
+<section class="prose" aria-labelledby="how">
+  <h2 id="how">How the plate works</h2>
+  <p>Heat flows from warm places to cooler neighbours, and it flows faster when the difference is larger. That one rule is the heat equation. The server splits the plate into 96 by 96 cells and lets each cell trade a little heat with the four around it, 9,000 times over.</p>
+  <p>A wall trades nothing, so heat has to find a way around it. The edge of the plate is insulated too. If you stop holding the painted spots at their temperature, no heat enters or leaves, and the whole plate settles to a single average.</p>
+  <p>The equation smooths everything. You can always run it forward from a drawing, but you can never recover the drawing from the blur, because many different drawings lead to the same one.</p>
+</section>

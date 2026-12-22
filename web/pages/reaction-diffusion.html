@@ -1,0 +1,49 @@
+<section class="stage" aria-labelledby="title">
+  <div class="stage-text">
+    <h1 id="title">Two chemicals, and every pattern they can grow</h1>
+    <p class="lead">Pick a point on the map. Its position sets how fast one chemical is fed in and the other is removed.</p>
+  </div>
+  <div class="stage-picture">
+    <canvas id="canvas" role="img" aria-label="The pattern growing for the chosen point"></canvas>
+    <div class="player">
+      <button type="button" id="play">Play</button>
+      <input type="range" id="scrub" min="0" max="1" step="any" value="0" aria-label="Time">
+    </div>
+  </div>
+  <div class="stage-controls">
+    <div class="map" id="map">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="/render/reaction-diffusion-map.png?p=night">
+        <img src="/render/reaction-diffusion-map.png?p=plum" data-render="/render/reaction-diffusion-map.png?" width="512" height="512" alt="Map of patterns by feed and kill rate" draggable="false">
+      </picture>
+      <button type="button" class="point"></button>
+    </div>
+    <form class="readout" id="readout">
+      <label>feed = <input id="f" inputmode="decimal" autocomplete="off"></label>
+      <label>kill = <input id="k" inputmode="decimal" autocomplete="off"></label>
+      <button type="submit" class="visually-hidden">Grow this pattern</button>
+    </form>
+    <p class="timing" id="timing" aria-live="polite">The interesting patterns live on the curved edge.</p>
+    <div class="actions">
+      <button type="button" class="primary" id="reseed">Plant new seeds</button>
+      <button type="button" id="copy">Copy link</button>
+      <a class="button" id="save" download="pattern.png" href="/render/reaction-diffusion.png">Save picture</a>
+    </div>
+    <h2 class="small">Known species</h2>
+    <div class="chips" id="presets">
+      <button type="button" data-f="0.0545" data-k="0.062">Coral</button>
+      <button type="button" data-f="0.0367" data-k="0.0649">Dividing cells</button>
+      <button type="button" data-f="0.046" data-k="0.063">Worms</button>
+      <button type="button" data-f="0.039" data-k="0.058">Holes</button>
+      <button type="button" data-f="0.03" data-k="0.062">Spots</button>
+      <button type="button" data-f="0.026" data-k="0.051">Restless waves</button>
+    </div>
+  </div>
+</section>
+
+<section class="prose" aria-labelledby="how">
+  <h2 id="how">Why a simple recipe makes a leopard</h2>
+  <p>Imagine a shallow dish holding chemical U. A few drops of chemical V fall in. Wherever two parts of V meet one part of U, the U turns into more V. Fresh U is fed in everywhere, and V is steadily removed. Both spread out, but U spreads twice as fast.</p>
+  <p>That is the whole Gray-Scott model. V grows by eating the U around it, then starves unless it keeps moving into fresh ground. Depending on the two rates, it settles into spots, stripes or a maze, or never settles at all. Alan Turing proposed in 1952 that animal markings could form in a similar way.</p>
+  <p>The map is itself a simulation: one large dish where the kill rate rises from left to right and the feed rate rises from bottom to top. Each picture you grow is 12,000 steps on a 128 by 128 grid whose edges join up, which is why it repeats seamlessly across the page.</p>
+</section>

@@ -9,6 +9,7 @@ include("fractals.jl")
 include("simulations.jl")
 include("routes.jl")
 include("compute.jl")
+include("pages.jl")
 include("warmup.jl")
 
 export main
@@ -20,8 +21,7 @@ function main()
     # threads and 1.9 ms with one, both under CPUQuota=150%.
     BLAS.set_num_threads(1)
     init_storage!()
-    @info "Warming up benchmarks and renders"
-    warmup!()
+    site()   # fail now, not on the first visit, if a page or asset is missing
 
     host = get(ENV, "APP_HOST", "127.0.0.1")
     host == "127.0.0.1" || error("APP_HOST must be 127.0.0.1")

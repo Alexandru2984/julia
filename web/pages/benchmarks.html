@@ -1,0 +1,22 @@
+<section class="intro">
+  <h1>Five questions about fast code, answered live</h1>
+  <p class="lead">Each test does the same work in two or three ways, repeats it many times on this server and compares the medians.</p>
+</section>
+<div class="benches" id="benches">
+{{benches}}
+</div>
+<section class="wide" aria-labelledby="recent">
+  <h2 id="recent">Recent runs</h2>
+  <div class="table-scroll">
+    <table class="runs">
+      <thead><tr><th scope="col">Test</th><th scope="col">Size</th><th scope="col" class="num">Median</th><th scope="col">When</th></tr></thead>
+      <tbody id="runs"><tr><td colspan="4">Loading recent runs</td></tr></tbody>
+    </table>
+  </div>
+</section>
+<section class="prose" aria-labelledby="how">
+  <h2 id="how">How to read the results</h2>
+  <p>One timing on a shared server says very little. Another program can wake up halfway through and double it. So each version runs once to warm up, then again and again for about half a second. Every run becomes a dot, and the bar marks the median.</p>
+  <p>If the middle halves of two versions overlap, the page says the result is too close to call. The first version listed gives the headline time in the table above.</p>
+  <p>These are small tests on a small machine that is also serving this page. They show how approaches compare with each other here. They do not rank languages or libraries.</p>
+</section>

@@ -50,19 +50,21 @@ const MAX_SAMPLES = 60
 """
     measure(work; budget, max_samples)
 
-Run `work` repeatedly for about `budget` seconds. Returns the last value and the
-sample times in milliseconds. The first run is discarded: it pays for cold caches.
+Run `work` repeatedly for about `budget` seconds. Returns the last value, the
+sample times in milliseconds and the bytes allocated by one run. The first run is
+discarded: it pays for cold caches.
 """
 function measure(work; budget = SAMPLE_BUDGET_SECONDS[], max_samples = MAX_SAMPLES)
     value = work()
     samples = Float64[]
+    bytes = 0
     started = time()
     while length(samples) < MIN_SAMPLES || (time() - started < budget && length(samples) < max_samples)
         timed = @timed work()
-        value = timed.value
+        value, bytes = timed.value, timed.bytes
         push!(samples, timed.time * 1000)
     end
-    return value, samples
+    return value, samples, bytes
 end
 
 function variant(name::String, samples::Vector{Float64}, bytes::Integer)
@@ -82,9 +84,9 @@ function compare(works::Pair{String}...)
     variants = Dict{String, Any}[]
     first_value = nothing
     for (index, (name, work)) in enumerate(works)
-        value, samples = measure(work)
+        value, samples, bytes = measure(work)
         index == 1 && (first_value = value)
-        push!(variants, variant(name, samples, @allocated work()))
+        push!(variants, variant(name, samples, bytes))
     end
     return first_value, variants
 end

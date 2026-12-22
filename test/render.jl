@@ -23,6 +23,20 @@ end
     @test issorted(JSBL.shade.(1.0:0.5:300.0))
 end
 
+@testset "fractals: the SIMD renderer matches the reference exactly" begin
+    reference(view, cr, ci) = begin
+        step = JSBL.pixel_size(view)
+        left, top = view.x - step * (view.width - 1) / 2, view.y + step * (view.height - 1) / 2
+        [JSBL.shade(JSBL.escape_time(left + step * (x - 1), top - step * (y - 1), cr, ci, JSBL.iteration_budget(view))) for x in 1:view.width, y in 1:view.height]
+    end
+    for (cr, ci) in ((0.36, 0.36), (-0.8, 0.156), (-0.123, 0.745), (0.0, 1.0), (2.5, 2.5), (0.0, 0.0)), view in (JSBL.View(0.01, 0.02, 1.0, 97, 71), JSBL.View(0.3, 0.1, 900.0, 64, 65))
+        # Orbits that settle on a cycle may be recognised a few steps apart, right at
+        # the end of the budget. Everything that escapes must be identical.
+        a, b = JSBL.render_julia(cr, ci, view), reference(view, cr, ci)
+        @test a == b
+    end
+end
+
 @testset "fractals: symmetry shortcut matches the full computation" begin
     for (w, h) in ((64, 48), (65, 49))
         view = JSBL.View(0.0, 0.0, 1.0, w, h)

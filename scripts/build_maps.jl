@@ -23,17 +23,20 @@ end
 
 # Gray-Scott: x is the kill rate, y is the feed rate (up is larger).
 function reaction_map()
-    n = SIZE
-    u, v = Lab.seed_reaction(n, 7, 900)
+    # The solver wraps around, so simulate a margin and crop it: otherwise the
+    # opposite end of the map leaks in along every edge.
+    margin = 32
+    n = SIZE + 2 * margin
+    u, v = Lab.seed_reaction(n, 7, 1_100)
     u2, v2 = copy(u), copy(v)
     (k0, k1), (f0, f1) = Lab.REACTION_BOUNDS.k, Lab.REACTION_BOUNDS.f
-    kill = Float32[k0 + (k1 - k0) * clamp((i - 1.5) / n, 0, 1) for i in 1:n+2, _ in 1:n+2]
-    feed = Float32[f1 - (f1 - f0) * clamp((j - 1.5) / n, 0, 1) for _ in 1:n+2, j in 1:n+2]
+    kill = Float32[k0 + (k1 - k0) * clamp((i - 1.5 - margin) / SIZE, 0, 1) for i in 1:n+2, _ in 1:n+2]
+    feed = Float32[f1 - (f1 - f0) * clamp((j - 1.5 - margin) / SIZE, 0, 1) for _ in 1:n+2, j in 1:n+2]
     for _ in 1:14_000
         Lab.reaction_step!(u2, v2, u, v, feed, kill)
         u, u2, v, v2 = u2, u, v2, v
     end
-    return [Lab.concentration_index(v[i + 1, j + 1]) for i in 1:n, j in 1:n]
+    return [Lab.concentration_index(v[i + 1, j + 1]) for i in margin+1:margin+SIZE, j in margin+1:margin+SIZE]
 end
 
 mkpath(Lab.MAPS_DIR)

@@ -188,7 +188,7 @@ end
 # --- Pictures ----------------------------------------------------------------
 
 const MAX_PIXELS = 2_400_000
-const MAX_PIXEL_ITERATIONS = 8.0e8
+const MAX_PIXEL_ITERATIONS = 1.2e9
 
 "Shrink the picture, keeping its shape, until the worst case fits the work limit."
 function fit_view(x, y, zoom, width::Int, height::Int)
@@ -256,17 +256,39 @@ function enlarge(pixels::AbstractMatrix{UInt8}, width::Int, height::Int)
     return out
 end
 
+"The whole square plate, centred on the page ground, with sharp walls."
+function draw_plate(frame::Matrix{UInt8}, width::Int, height::Int)
+    n = size(frame, 1)
+    # Walls are index 0. Blending that with temperatures would invent colours, so
+    # wall cells borrow a neighbour's temperature and are drawn on top afterwards.
+    filled = copy(frame)
+    for j in 1:n, i in 1:n
+        frame[i, j] == 0x00 || continue
+        for (a, b) in ((i - 1, j), (i + 1, j), (i, j - 1), (i, j + 1))
+            if checkbounds(Bool, frame, a, b) && frame[a, b] != 0x00
+                filled[i, j] = frame[a, b]
+                break
+            end
+        end
+        filled[i, j] == 0x00 && (filled[i, j] = 0x80)
+    end
+    plate = enlarge(filled, height, height)
+    for y in 1:height, x in 1:height
+        frame[cld(x * n, height), cld(y * n, height)] == 0x00 && (plate[x, y] = 0x00)
+    end
+    out = fill(0x80, width, height)
+    left = (width - height) ÷ 2
+    out[left+1:left+height, :] .= plate
+    return out
+end
+
 function heat_still(req, query)
     check_keys(query, ("cells", "hold", "p"))
     params, palette = heat_params(query), palette_param(query)
     paint = decode_cells(params.cells)
     return compute(("heat-still", params, palette), "image/png") do
         frame = simulate_heat(paint, params.hold)[:, :, HEAT_FRAMES * 2 ÷ 3]
-        # Walls are index 0; blending them with temperatures would invent colours.
-        scale = max(STILL_WIDTH, STILL_HEIGHT) ÷ HEAT_GRID + 1
-        blocks = repeat(frame; inner = (scale, scale))
-        x0, y0 = (size(blocks, 1) - STILL_WIDTH) ÷ 2, (size(blocks, 2) - STILL_HEIGHT) ÷ 2
-        encode_png(blocks[x0+1:x0+STILL_WIDTH, y0+1:y0+STILL_HEIGHT], HEAT_COLORS[palette])
+        encode_png(draw_plate(frame, STILL_WIDTH, STILL_HEIGHT), HEAT_COLORS[palette])
     end
 end
 
@@ -283,7 +305,7 @@ end
 function draw_pendulums(angles::Array{Float32, 3}, width::Int, height::Int)
     pixels = fill(0x01, width, height)
     scale = 0.23 * height
-    count, frames = size(angles, 2), min(size(angles, 3), 14 * PENDULUM_FPS)
+    count, frames = size(angles, 2), min(size(angles, 3), 7 * PENDULUM_FPS)
     for p in count:-1:1
         shade = round(UInt8, 120 + 100 * (p - 1) / (count - 1))
         for frame in 1:frames-1, s in 0:0.04:0.96

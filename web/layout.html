@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <link rel="canonical" href="{{canonical}}">
+  {{robots}}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Julia Lab">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta property="og:url" content="{{share_url}}">
+  <meta property="og:image" content="{{image}}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{{image_alt}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#e7e4f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1b1438" media="(prefers-color-scheme: dark)">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="{{assets}}/fonts/commissioner.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{assets}}/site.css">
+  <script src="{{assets}}/theme.js"></script>
+  <script type="module" src="{{assets}}/{{script}}"></script>
+  {{structured_data}}
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-head">
+    <a class="wordmark" href="/">Julia Lab</a>
+    <nav aria-label="Main">
+      {{nav}}
+    </nav>
+    <div class="themes" role="group" aria-label="Colours">
+      <button type="button" data-theme-choice="plum" aria-label="Plum colours" aria-pressed="false"></button>
+      <button type="button" data-theme-choice="moss" aria-label="Moss colours" aria-pressed="false"></button>
+      <button type="button" data-theme-choice="night" aria-label="Night colours" aria-pressed="false"></button>
+      <button type="button" data-theme-choice="tide" aria-label="Tide colours" aria-pressed="false"></button>
+    </div>
+  </header>
+  <main id="main">
+{{body}}
+  </main>
+  <footer class="site-foot">
+    <p>Every picture and number here is computed by Julia {{julia_version}} on one small server.</p>
+    <p><a href="https://github.com/Alexandru2984/julia">Read the source on GitHub</a></p>
+  </footer>
+  <p class="notice" id="notice" role="status" hidden></p>
+</body>
+</html>

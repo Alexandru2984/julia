@@ -1,0 +1,46 @@
+<section class="stage" aria-labelledby="title">
+  <div class="stage-text">
+    <h1 id="title">24 pendulums that start almost alike</h1>
+    <p class="lead">Pick a starting position on the map. Each pendulum starts a ten-thousandth of a radian from the next.</p>
+  </div>
+  <div class="stage-picture">
+    <canvas id="canvas" role="img" aria-label="24 double pendulums swinging from the chosen position"></canvas>
+    <div class="player">
+      <button type="button" id="play">Play</button>
+      <input type="range" id="scrub" min="0" max="1" step="any" value="0" aria-label="Time">
+    </div>
+  </div>
+  <div class="stage-controls">
+    <div class="map" id="map">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="/render/double-pendulum-map.png?p=night">
+        <img src="/render/double-pendulum-map.png?p=plum" data-render="/render/double-pendulum-map.png?" width="512" height="512" alt="Map of starting angles, coloured by how soon an arm swings over the top" draggable="false">
+      </picture>
+      <button type="button" class="point"></button>
+    </div>
+    <form class="readout" id="readout">
+      <label>upper arm <input id="a1" inputmode="text" autocomplete="off">°</label>
+      <label>lower arm <input id="a2" inputmode="text" autocomplete="off">°</label>
+      <button type="submit" class="visually-hidden">Release from here</button>
+    </form>
+    <p class="timing" id="timing" aria-live="polite">Plain areas are calm. The torn edges are where chaos lives.</p>
+    <div class="actions">
+      <button type="button" id="copy">Copy link</button>
+      <a class="button" id="save" download="double-pendulum.png" href="/render/double-pendulum.png">Save picture</a>
+    </div>
+    <h2 class="small">Good places to let go</h2>
+    <div class="chips" id="presets">
+      <button type="button" data-a1="115" data-a2="143">Quick chaos</button>
+      <button type="button" data-a1="20" data-a2="28">Calm swing</button>
+      <button type="button" data-a1="90" data-a2="0">Late surprise</button>
+      <button type="button" data-a1="179" data-a2="179">Balanced on top</button>
+    </div>
+  </div>
+</section>
+
+<section class="prose" aria-labelledby="how">
+  <h2 id="how">What the map shows</h2>
+  <p>Left to right is the starting angle of the upper arm, bottom to top is the lower arm, and straight down is in the centre. The colour says how soon either arm swings over the top. In the plain region in the middle it takes longer than 25 seconds or never happens at all.</p>
+  <p>Inside a smooth patch, neighbouring starts behave alike for a while. Along the torn edges, a tiny nudge changes everything. That is what chaos means here: the motion follows exact laws with no chance involved, yet small errors in the start grow until prediction is useless.</p>
+  <p>The server integrates the equations of motion 480 times per second of swing. A real frictionless pendulum never gains or loses energy, so the drift in total energy is a direct check on the arithmetic. You can see it under the map after each run.</p>
+</section>
