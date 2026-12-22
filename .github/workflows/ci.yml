@@ -73,7 +73,8 @@ jobs:
           APP_PORT: "8095"
           JULIA_BENCH_DATA_DIR: ${{ runner.temp }}/lab-data
         run: |
-          julia --project=. src/main.jl > server.log 2>&1 &
+          # Through a pipe, because Julia holds back output that goes to a file.
+          julia --project=. src/main.jl 2>&1 | cat > server.log &
           timeout 300 bash -c 'until curl -fs http://127.0.0.1:8095/health; do sleep 1; done'
       - name: Run the browser tests
         working-directory: test/browser
