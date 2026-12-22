@@ -14,22 +14,76 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Match the runtime pinned for production (runtime/julia-1.12.6).
+  JULIA_VERSION: "1.12"
+  JULIA_NUM_THREADS: "2"
+
 jobs:
   test:
-    name: Test (Julia ${{ matrix.julia-version }})
+    name: Julia tests
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        # Match the runtime pinned for production (runtime/julia-1.12.6).
-        julia-version: ['1.12']
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: lab
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Disposable database: the same storage code runs on SQLite and Postgres.
+      TEST_DATABASE_URL: postgresql://postgres:test@127.0.0.1:5432/lab
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2
         with:
-          version: ${{ matrix.julia-version }}
+          version: ${{ env.JULIA_VERSION }}
       - uses: julia-actions/cache@v2
       # Instantiate from the committed Manifest.toml for a reproducible env.
-      # Tests use the SQLite fallback in a temp dir, so no Postgres is needed.
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
+
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: ${{ env.JULIA_VERSION }}
+      - uses: julia-actions/cache@v2
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: test/browser/package-lock.json
+      - name: Install the browser
+        working-directory: test/browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Start the server
+        env:
+          APP_PORT: "8095"
+          JULIA_BENCH_DATA_DIR: ${{ runner.temp }}/lab-data
+        run: |
+          julia --project=. src/main.jl > server.log 2>&1 &
+          timeout 300 bash -c 'until curl -fs http://127.0.0.1:8095/health; do sleep 1; done'
+      - name: Run the browser tests
+        working-directory: test/browser
+        run: npx playwright test
+      - name: Show the server log
+        if: failure()
+        run: cat server.log
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-traces
+          path: test/browser/test-results
+          retention-days: 7
