@@ -15,7 +15,14 @@ db_path() = joinpath(data_dir(), "runs.sqlite3")
 
 utc_timestamp() = Dates.format(Dates.now(Dates.UTC), dateformat"yyyy-mm-ddTHH:MM:SS.sss") * "Z"
 new_public_id() = string(uuid4())
-new_access_token() = randstring(48)
+# Tokens gate access to job results, so they come from the OS CSPRNG. The default
+# task-local RNG is predictable and also feeds the benchmark output we publish.
+new_access_token() = randstring(RandomDevice(), 48)
+
+# Raised when the job queue is at capacity, so the HTTP layer can answer 429
+# instead of blaming the request.
+struct QueueFullError <: Exception end
+Base.showerror(io::IO, ::QueueFullError) = print(io, "Too many benchmark jobs are already queued")
 
 function storage_backend()
     return isempty(get(ENV, "DATABASE_URL", "")) ? :sqlite : :postgres
@@ -443,7 +450,7 @@ function create_job!(benchmark_type::String, input_json::String, input_size::Str
         # Enforce the queue cap and insert on the same connection (was two
         # separate connections).
         active_job_count_conn(database) < max_queued_jobs() ||
-            throw(ArgumentError("Too many benchmark jobs are already queued"))
+            throw(QueueFullError())
         if storage_backend() == :postgres
             result = DBInterface.execute(
                 database,

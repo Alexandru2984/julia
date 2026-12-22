@@ -153,6 +153,10 @@ function with_benchmark(handler, validator, benchmark_type::String, input_summar
         catch err
             if err isa ArgumentError
                 return json_response(Dict("error" => err.msg); status = 400)
+            elseif err isa QueueFullError
+                response = json_response(Dict("error" => sprint(showerror, err)); status = 429)
+                HTTP.setheader(response, "Retry-After" => "10")
+                return response
             end
             @error "Benchmark request failed" exception = (err, catch_backtrace())
             return json_response(Dict("error" => "Benchmark failed"); status = 500)
@@ -233,9 +237,18 @@ function dispatch(req::HTTP.Request)
     return json_response(Dict("error" => "Not found"); status = 404)
 end
 
+# HEAD must answer like GET without the body (RFC 9110). Uptime monitors, link
+# checkers and some crawlers probe with HEAD before they fetch a page.
+function head_response(req::HTTP.Request)
+    response = dispatch(HTTP.Request("GET", req.target, req.headers))
+    HTTP.setheader(response, "Content-Length" => string(length(response.body)))
+    response.body = UInt8[]
+    return response
+end
+
 function app(req::HTTP.Request)
     try
-        return dispatch(req)
+        return req.method == "HEAD" ? head_response(req) : dispatch(req)
     catch err
         # Safety net: read endpoints (/health, /api/runs, /api/jobs, job lookups)
         # are not individually wrapped, so a transient storage error here must
