@@ -151,3 +151,7 @@ Change the version in `systemd/`, `.github/workflows/ci.yml` and this file, run 
 ## Licences
 
 Fonts are under the SIL Open Font License; see `web/assets/fonts/LICENSE.txt`.
+
+## Production runtime identity
+
+The production service runs as the non-login system user `svc-julia`. Install `deploy/97-julia-benchmark-lab-identity.conf` under `/etc/systemd/system/julia-benchmark-lab.service.d/97-runtime-identity.conf` when provisioning the service. The drop-in mounts only the runtime, project, dependency depot, assets and state into a private home namespace. Grant read/write ACLs to data and the compiled/log directories. Keep the existing application backup identity and ensure its required access to state files is preserved.
