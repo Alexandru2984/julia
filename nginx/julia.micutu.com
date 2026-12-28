@@ -38,7 +38,8 @@ server {
     add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
     add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://analytics.micutu.com https://static.cloudflareinsights.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://analytics.micutu.com https://cloudflareinsights.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" always;
 
-    access_log /var/log/nginx/julia.micutu.com.access.log;
+    access_log /var/log/nginx/julia.micutu.com.access.log combined_private;
+    access_log /var/log/nginx/vhost-access.log vhost_extended;
     error_log /var/log/nginx/julia.micutu.com.error.log;
 
     location /api/benchmark/ {
